@@ -11,8 +11,9 @@ import (
 )
 
 // The link page has to be followable by someone who has never heard of the
-// helper: the helper does not log in to Glovo, it uploads a session file that
-// glovo-skill makes, so the page names every step and the values to type.
+// helper: Go and Chrome are all it takes, and one command signs in to Glovo
+// and links, so the page names every step and the values to type. It no
+// longer sends anyone to a third-party tool or to a session file.
 func TestLinkPageSaysHowToLink(t *testing.T) {
 	rec := httptest.NewRecorder()
 	newMux(t).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/link", nil))
@@ -24,18 +25,24 @@ func TestLinkPageSaysHowToLink(t *testing.T) {
 		"<code>" + AccessURL + "</code>",
 		"request access",
 		"Wait until the request is approved",
+		"It needs Go and Google Chrome",
 		"password or an email code",
-		"cannot be linked yet",
-		SkillURL,
-		"node scripts/login.mjs",
 		"not with the Google button",
+		"cannot be linked yet",
 		"go install github.com/mctlhq/mctl-glovo/cmd/glovo-link&#64;" + HelperVersion,
-		"glovo-link -client-id " + HelperClientID,
-		"about 20 minutes",
+		"<code>glovo-link -client-id " + HelperClientID + "</code>",
+		"temporary profile",
+		"within 5 minutes",
+		"never writes it to a file",
 		"glovo-link -unlink -client-id " + HelperClientID,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("/link does not say %q", want)
+		}
+	}
+	for _, gone := range []string{"glovo-skill", "Node.js", "npm ", "session.json", "20 minutes"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("/link still says %q", gone)
 		}
 	}
 }

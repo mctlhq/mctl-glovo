@@ -1,27 +1,38 @@
 // Command glovo-link links a Glovo account to an MCTL account (slice C2-1b,
 // docs/design/token-store.md 4.1 steps 2-6).
 //
-// It runs one fresh MCTL login in the browser (OAuth authorization code with
-// PKCE S256 and a loopback redirect, resource <server>/link, see login.go)
-// and sends the resulting token, held in memory only, as a Bearer token to
-// the link server and nowhere else. With that one token it requests its own
-// one-time link code (POST /link/code), previews the masked MCTL identity the
-// code belongs to, asks, and only then uploads the Glovo session. The code is
-// held in memory only: it is not read from stdin, an argument or the
-// environment, and it is never printed, so there is nothing to paste and
-// nothing for shell history or a process listing to keep. It uploads over
-// https only and prints "linked" or one fixed refusal; it never prints the
-// session. The OAuth client ID is supplied by the caller; there is no default.
+// It first opens Google Chrome on Glovo's login page and takes the session of
+// that sign-in, held in memory only (capture.go, chrome.go). Then it runs one
+// fresh MCTL login in the browser (OAuth authorization code with PKCE S256 and
+// a loopback redirect, resource <server>/link, see login.go) and sends the
+// resulting token, held in memory only, as a Bearer token to the link server
+// and nowhere else. With that one token it requests its own one-time link
+// code (POST /link/code), previews the masked MCTL identity the code belongs
+// to, asks, and only then uploads the Glovo session. The code is held in
+// memory only: it is not read from stdin, an argument or the environment, and
+// it is never printed, so there is nothing to paste and nothing for shell
+// history or a process listing to keep. It uploads over https only and prints
+// "linked" or one fixed refusal; it never prints the session. The OAuth client
+// ID is supplied by the caller; there is no default.
 //
-// Capturing a fresh Glovo login is not part of this helper: it uploads a
-// session that already exists (by default ~/.glovo/session.json, the file
-// glovo-skill and the remote-login prototype of PR #4 write).
+// The order is fixed by lifetimes and attempts. The Glovo sign-in comes
+// first: it can take minutes, while the server accepts an MCTL login only for
+// a few minutes, and the Glovo access token lives longer (about 20 minutes)
+// than the rest of the run needs. A Glovo sign-in that fails therefore costs
+// no MCTL login and no link attempt.
+//
+// Instead of signing in, an existing session file (the one glovo-skill and the
+// remote-login prototype of PR #4 write) can be named with -session. No file
+// is read unless it is named.
 //
 // Usage:
 //
-//	glovo-link -client-id ID [-server https://glovo.mctl.ai] [-no-browser] [-session PATH | -session -]
+//	glovo-link -client-id ID [-server https://glovo.mctl.ai] [-no-browser] [-chrome PATH | -session PATH | -session -]
+//	glovo-link -unlink -client-id ID [-server https://glovo.mctl.ai] [-no-browser]
 //
-// With -session -, stdin carries the y/N answer line, then the session JSON.
+// -no-browser concerns the MCTL login only: the Glovo sign-in always needs
+// Chrome. With -session -, stdin carries the y/N answer line, then the
+// session JSON.
 package main
 
 import (
@@ -38,7 +49,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"os/signal"
 	"runtime"
 	"strings"
 	"syscall"
@@ -55,7 +66,7 @@ const (
 	maxAnswer     = 4 << 10
 )
 
-const usage = "usage: glovo-link -client-id ID [-server https://glovo.mctl.ai] [-no-browser] [-session PATH | -session -]\n       glovo-link -unlink -client-id ID [-server https://glovo.mctl.ai] [-no-browser]\nOne MCTL login; the helper requests its own link code. No code is read or accepted."
+const usage = "usage: glovo-link -client-id ID [-server https://glovo.mctl.ai] [-no-browser] [-chrome PATH | -session PATH | -session -]\n       glovo-link -unlink -client-id ID [-server https://glovo.mctl.ai] [-no-browser]\nOne MCTL login; the helper requests its own link code. No code is read or accepted."
 
 // Fixed texts. stdout only ever carries msgLinked, msgUnlinked, msgNotUnlinked
 // or one refusal.
@@ -63,7 +74,7 @@ const (
 	msgLinked        = "linked"
 	msgUnlinked      = "unlinked"
 	msgNotUnlinked   = "not unlinked: you declined"
-	msgArgs          = "refused: glovo-link takes no arguments (and -unlink takes no -session); it requests its own link code"
+	msgArgs          = "refused: glovo-link takes no arguments (-unlink takes no -session or -chrome, -session takes no -chrome and must name a file or -); it requests its own link code"
 	msgServer        = "refused: -server must be an https:// origin"
 	msgDeclined      = "not linked: you declined"
 	msgSessionRead   = "refused: the Glovo session could not be read"
@@ -99,6 +110,8 @@ type env struct {
 	open         func(string) error
 	now          func() time.Time
 	loginTimeout time.Duration
+	getenv       func(string) string
+	capture      captureConfig
 }
 
 func main() {
@@ -108,6 +121,7 @@ func main() {
 		home:   home,
 		issuer: defaultIssuer,
 		open:   openBrowser,
+		getenv: os.Getenv,
 	}))
 }
 
@@ -146,7 +160,7 @@ func newHTTPClient(roots *tls.Config) *http.Client {
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer, e env) int {
-	hc, home := e.hc, e.home
+	hc := e.hc
 	fs := flag.NewFlagSet("glovo-link", flag.ContinueOnError)
 	// The flag package's own messages echo the offending argument, and a
 	// code may start with "-": nothing it writes is shown.
@@ -155,7 +169,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, e env) int {
 	clientID := fs.String("client-id", "", "OAuth client ID registered for this helper (required, no default)")
 	noBrowser := fs.Bool("no-browser", false, "print the login address instead of opening a browser")
 	unlink := fs.Bool("unlink", false, "remove your Glovo session from the service (no code is requested)")
-	sessionPath := fs.String("session", "", "Glovo session file, or - for stdin (default ~/.glovo/session.json)")
+	sessionPath := fs.String("session", "", "upload an existing Glovo session file, or - for stdin, instead of signing in")
+	chromePath := fs.String("chrome", "", "Google Chrome binary for the Glovo sign-in (or "+chromeEnv+")")
 	if err := fs.Parse(args); err != nil {
 		_, _ = fmt.Fprintln(stderr, usage)
 		if errors.Is(err, flag.ErrHelp) {
@@ -169,8 +184,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, e env) int {
 		_, _ = fmt.Fprintln(stdout, msgArgs)
 		return 2
 	}
-	if *unlink && *sessionPath != "" {
-		// -unlink reads no session: refuse the combination rather than ignore it.
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	// -unlink reads no session and opens no Chrome, and -session replaces the
+	// sign-in: refuse a combination rather than ignore a part of it. An empty
+	// value (an unset shell variable) must not turn into another action.
+	if (*unlink && (set["session"] || set["chrome"])) || (set["session"] && (set["chrome"] || *sessionPath == "")) || (set["chrome"] && *chromePath == "") {
 		_, _ = fmt.Fprintln(stdout, msgArgs)
 		return 2
 	}
@@ -183,25 +202,26 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, e env) int {
 		_, _ = fmt.Fprintln(stdout, msgClientID)
 		return 2
 	}
-	if *sessionPath == "" {
-		*sessionPath = filepath.Join(home, ".glovo", "session.json")
-	}
-
 	in := bufio.NewReader(stdin)
 	if *unlink {
 		return runUnlink(in, stdout, stderr, e, base, *clientID, *noBrowser)
 	}
-	// A session file is checked before the login: a bad file must not cost a
-	// browser login or burn a link attempt (the server counts the code
-	// request, the preview and the upload each against its rate limits).
-	// With -session - the JSON follows the y/N answer on stdin.
+	// The session is obtained before the MCTL login: a bad file or a Glovo
+	// sign-in that fails must not cost a browser login or burn a link attempt
+	// (the server counts the code request, the preview and the upload each
+	// against its rate limits). With -session - the JSON follows the y/N
+	// answer on stdin.
 	var sess map[string]any
-	if *sessionPath != "-" {
-		var msg string
-		if sess, msg = readSessionFile(*sessionPath); msg != "" {
-			_, _ = fmt.Fprintln(stdout, msg)
-			return 1
-		}
+	var msg string
+	switch {
+	case !set["session"]:
+		sess, msg = signInToGlovo(e, *chromePath, stderr)
+	case *sessionPath != "-":
+		sess, msg = readSessionFile(*sessionPath)
+	}
+	if msg != "" {
+		_, _ = fmt.Fprintln(stdout, msg)
+		return 1
 	}
 
 	ctx := context.Background()
@@ -287,6 +307,36 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, e env) int {
 	}
 	_, _ = fmt.Fprintln(stdout, msgLinked)
 	return 0
+}
+
+// signInToGlovo captures a fresh Glovo session. SIGINT, SIGTERM, SIGHUP and
+// SIGQUIT end the capture instead of the process, so that Chrome and its
+// profile are removed first; afterwards the signals act as usual again.
+func signInToGlovo(e env, chromeFlag string, stderr io.Writer) (map[string]any, string) {
+	cfg := e.capture
+	if e.getenv != nil {
+		if v := e.getenv(chromeEnv); v != "" {
+			cfg.chrome = v
+		}
+	}
+	if chromeFlag != "" {
+		cfg.chrome = chromeFlag
+	}
+	now := e.now
+	if now == nil {
+		now = time.Now
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
+	defer stop()
+	sess, msg := captureGlovo(ctx, cfg, e.home, now, stderr)
+	// A signal that arrived while Chrome was being closed ends the run too.
+	if msg == "" && ctx.Err() != nil {
+		return nil, msgGlovoInterrupted
+	}
+	if msg == "" {
+		_, _ = io.WriteString(stderr, "Glovo sign-in received. It is kept in memory only.\n")
+	}
+	return sess, msg
 }
 
 // runUnlink removes the caller's stored Glovo session: the same fresh MCTL

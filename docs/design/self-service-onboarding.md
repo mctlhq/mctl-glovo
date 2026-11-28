@@ -235,25 +235,20 @@ this. The cheapest correct place is the ZITADEL callback
   "request access" action that calls the human-only routes with the person's
   own sign-in, the install steps for the helper with the OAuth client id, and
   the requirement that the Glovo account must allow password or code sign-in.
-- What `/link` must say (stage A), because the helper does not log in to
-  Glovo, it uploads a session file that already exists:
+- What `/link` must say (stage A). Since the helper signs in to Glovo itself
+  (`token-store.md` 4.1, "Local capture"):
   1. Requirements: a Glovo account that signs in with a password or an email
-     code (not only Google or Facebook), Node.js 18+ and Google Chrome, a Go
-     toolchain.
+     code (not only Google or Facebook), macOS or Linux, a Go toolchain and
+     Google Chrome.
   2. Record consent (and, later, request access).
-  3. Create the session file with the third-party `glovo-skill`
-     (github.com/denya/glovo-skill, MIT): clone, `npm ci`, `npm run build`,
-     then `node scripts/login.mjs`, and choose the password or email-code
-     sign-in in the window (Google sign-in is refused in that window).
-  4. Install the helper: `go install
+  3. Install the helper: `go install
      github.com/mctlhq/mctl-glovo/cmd/glovo-link@<release>` (tags carry no `v`
      prefix, so `@latest` does not resolve to a release; the page names the
      current release).
-  5. Within about twenty minutes of step 3, run `glovo-link -client-id
-     <origin>/glovo-link/client.json`, sign in to MCTL and confirm. The
-     access token lives about twenty minutes and the service never refreshes
-     an uploaded session, so an older file is refused.
-  6. Ask Claude; unlink with `glovo-link -unlink -client-id ...`.
+  4. Run `glovo-link -client-id <origin>/glovo-link/client.json`, sign in to
+     Glovo in the Chrome window that opens (not with the Google button), then
+     sign in to MCTL and confirm.
+  5. Ask Claude; unlink with `glovo-link -unlink -client-id ...`.
 - Replace the bare "access refused" with a cause; give the kill-switch and
   suspended texts a next step.
 - Unlink: a button on `/link` and a mention in the error texts; let a person

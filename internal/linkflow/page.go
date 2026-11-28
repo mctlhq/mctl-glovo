@@ -36,14 +36,15 @@ var pageTmpl = template.Must(template.New("link").Parse(`<!doctype html>
 <p>The helper shows the MCTL account the code belongs to. If it is not yours, answer no.</p>
 {{else}}
 <h2>How linking works</h2>
-<p>Linking has two parts: a Glovo session file made on your own computer, and the helper <code>glovo-link</code> that uploads it. Your Glovo account must be able to sign in with a password or an email code. Accounts that only use Google or Facebook sign-in cannot be linked yet.</p>
+<p>Linking is one command, <code>glovo-link</code>, run on your own computer (macOS or Linux). It needs Go and Google Chrome. Your Glovo account must be able to sign in with a password or an email code. Accounts that only use Google or Facebook sign-in cannot be linked yet.</p>
 <ol>
 <li>Open <code>{{.AccessURL}}</code>, sign in with the Google account you connect your assistant with, record your consent to this text and request access. Wait until the request is approved before you continue.</li>
-<li>Create the session file with glovo-skill ({{.SkillURL}}, a third-party tool, MIT licence). It needs Node.js 18 or newer and Google Chrome. Run <code>git clone {{.SkillURL}}.git</code>, then in that folder <code>npm ci</code>, <code>npm run build</code> and <code>node scripts/login.mjs</code>. In the window that opens, sign in to Glovo with your password or an email code, not with the Google button: Google refuses to sign in inside that window. The file is saved to <code>~/.glovo/session.json</code>.</li>
-<li>Install the helper (it needs Go): <code>go install github.com/mctlhq/mctl-glovo/cmd/glovo-link&#64;{{.HelperVersion}}</code></li>
-<li>Within about 20 minutes of step 2, run <code>glovo-link -client-id {{.ClientID}}</code> and sign in to MCTL once when it asks. A Glovo login is only valid for about 20 minutes and an older file is refused.</li>
-<li>The helper requests a one-time code for your account, shows which MCTL account it belongs to and asks you to confirm. There is nothing to paste.</li>
+<li>Install the helper: <code>go install github.com/mctlhq/mctl-glovo/cmd/glovo-link&#64;{{.HelperVersion}}</code></li>
+<li>Run <code>glovo-link -client-id {{.ClientID}}</code>. If your shell does not find the command, it is in the <code>bin</code> folder of <code>go env GOPATH</code>.</li>
+<li>A Chrome window with an empty, temporary profile opens on Glovo's login page. Sign in there within 5 minutes with your password or an email code, not with the Google button: Google may refuse to sign in inside that window. The window closes by itself, and its profile is deleted.</li>
+<li>Sign in to MCTL once in your browser when the helper asks. It requests a one-time code for your account, shows which MCTL account it belongs to and asks you to confirm. There is nothing to paste.</li>
 </ol>
+<p>The helper keeps your Glovo session in memory, never writes it to a file or shows it, and sends it only to this service after you confirm.</p>
 <p>To remove your stored session later, run <code>glovo-link -unlink -client-id {{.ClientID}}</code>.</p>
 {{end}}
 </section>
@@ -59,13 +60,12 @@ type pageData struct {
 	Expires       string
 	HelperVersion string
 	ClientID      string
-	SkillURL      string
 	AccessURL     string
 }
 
 func newPage(code string, expires time.Time) pageData {
 	d := pageData{Version: ConsentVersion, Text: ConsentText, Code: code,
-		HelperVersion: HelperVersion, ClientID: HelperClientID, SkillURL: SkillURL, AccessURL: AccessURL}
+		HelperVersion: HelperVersion, ClientID: HelperClientID, AccessURL: AccessURL}
 	if code != "" {
 		d.Expires = expires.UTC().Format(time.RFC3339)
 	}
