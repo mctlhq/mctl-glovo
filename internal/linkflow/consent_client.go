@@ -189,7 +189,11 @@ func accessDecision(access string) error {
 // prefix from a closed set, exactly one letter or digit, and "***". mctl-api
 // builds it; this check means a faulty or compromised answer can never put
 // more of an identity on a screen.
-var maskedPattern = regexp.MustCompile(`^(?:github|google|mctl):[\p{L}\p{N}]\*\*\*$`)
+//
+// The second form, "google:***" and four ID characters, is for a Google
+// customer, who has no readable name: the tail of the principal ID that the
+// access page already shows them.
+var maskedPattern = regexp.MustCompile(`^(?:(?:github|google|mctl):[\p{L}\p{N}]\*\*\*|google:\*\*\*[0-9A-HJKMNP-TV-Z]{4})$`)
 
 // maskedQuery asks mctl-api for the label with the consent state.
 const maskedQuery = "?include=masked_identity"
