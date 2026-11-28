@@ -82,7 +82,7 @@ func newFakeBrowser(t *testing.T, s scenario) fakeBrowser {
 	if s.Quick {
 		timeout = 3 * time.Second
 	}
-	if s.Mute {
+	if s.Mute || s.NoEnable {
 		startup = 3 * time.Second
 	}
 	exe, err := os.Executable()
@@ -449,6 +449,24 @@ func TestChromeThatCannotBeUsed(t *testing.T) {
 				t.Fatal("a refused command was only noticed by the timeout")
 			}
 			gone(t, recordedPID(t, b.dir, "pid"))
+		})
+	}
+}
+
+// A navigation sent before Chrome reports the page's traffic can overtake the
+// command, so the login page is not opened until Network.enable is answered.
+func TestLoginPageWaitsForNetworkEvents(t *testing.T) {
+	for name, s := range map[string]scenario{"no answer": {NoEnable: true}, "refused": {RefuseEnable: true}} {
+		t.Run(name, func(t *testing.T) {
+			f, b, r := runCapture(t, s)
+			refusedFreely(t, f, r, msgChromeStart)
+			raw, err := os.ReadFile(filepath.Join(b.dir, "commands")) // #nosec G304 -- the test's own file
+			if err != nil || !strings.Contains(string(raw), "PAGE Network.enable") {
+				t.Fatalf("the page was not enabled: %v %q", err, raw)
+			}
+			if strings.Contains(string(raw), "Page.navigate") {
+				t.Fatalf("navigated without network events: %q", raw)
+			}
 		})
 	}
 }

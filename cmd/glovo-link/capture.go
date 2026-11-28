@@ -305,7 +305,8 @@ type watcher struct {
 	got    captured
 	root   int             // id of the first command
 	pages  map[string]bool // open page sessions
-	first  string          // the page that was sent to the login page
+	first  string          // the page that is sent to the login page
+	enable int             // id of its pending Network.enable
 	opened bool
 	method map[requestKey]string
 	wanted map[requestKey]answerKind
@@ -315,16 +316,18 @@ type watcher struct {
 // attach turns on network events for a new target (a page, a popup, a frame
 // or a worker) before it runs, and has its own children attached too.
 func (w *watcher) attach(session, kind string) {
-	w.br.send(session, "Network.enable", nil)
+	enable := w.br.send(session, "Network.enable", nil)
 	w.br.send(session, "Target.setAutoAttach", autoAttach())
 	w.br.send(session, "Runtime.runIfWaitingForDebugger", nil)
 	if kind != "page" {
 		return
 	}
 	w.pages[session] = true
-	if !w.opened {
-		w.opened, w.first = true, session
-		w.br.send(session, "Page.navigate", map[string]any{"url": w.cfg.loginURL})
+	// The login page is opened only once Chrome has answered that it reports
+	// this page's traffic (see handle): a navigation sent right behind the
+	// command can overtake it, and the first requests are then not seen.
+	if w.first == "" {
+		w.first, w.enable = session, enable
 	}
 }
 
@@ -338,6 +341,15 @@ func (w *watcher) handle(m cdpMessage) bool {
 	if m.Method == "" {
 		if m.ID == w.root && m.Error != nil {
 			return false
+		}
+		if w.enable != 0 && m.ID == w.enable {
+			w.enable = 0
+			if m.Error != nil {
+				return false
+			}
+			w.opened = true
+			w.br.send(w.first, "Page.navigate", map[string]any{"url": w.cfg.loginURL})
+			return true
 		}
 		if kind, ok := w.bodies[m.ID]; ok {
 			delete(w.bodies, m.ID)

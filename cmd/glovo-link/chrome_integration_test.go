@@ -144,7 +144,9 @@ func TestRealChromeTimeoutWithoutARefreshToken(t *testing.T) {
 		return `fetch("` + otherURL + `/oauth/token", {method: "POST"});
 fetch("` + apiURL + `/oauth/2fa/start", {method: "POST"});`
 	})
-	cfg.timeout = 5 * time.Second
+	// The wait covers Chrome's start, the page load and the requests, so it
+	// leaves room for a slow runner.
+	cfg.timeout = 15 * time.Second
 	if _, msg, _ := runRealCapture(t, cfg); msg != msgGlovoNoRefresh {
 		t.Fatalf("%q", msg)
 	}

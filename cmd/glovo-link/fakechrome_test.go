@@ -66,6 +66,8 @@ type scenario struct {
 	ExitAtStart  bool
 	Mute         bool // never answers
 	RefuseAttach bool
+	NoEnable     bool // never answers Network.enable
+	RefuseEnable bool
 	Hang         bool // ignores Browser.close and the end of the pipe
 	SpawnChild   bool
 	LockProfile  bool // leaves a directory in the profile that cannot be removed
@@ -189,6 +191,13 @@ func (f *fakeChrome) command(c cdpCommand) {
 		}
 		f.reply(c, map[string]any{})
 	case "Network.enable":
+		if f.s.NoEnable {
+			return
+		}
+		if f.s.RefuseEnable {
+			f.write(map[string]any{"id": c.ID, "sessionId": c.SessionID, "error": map[string]any{"code": -1, "message": "MARKER-refused"}})
+			return
+		}
 		f.enabled[c.SessionID] = true
 		f.reply(c, map[string]any{})
 	case "Runtime.runIfWaitingForDebugger":
