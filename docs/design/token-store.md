@@ -561,7 +561,9 @@ token (question Q1).
    printed). It then calls `POST /link/preview` with the code and the same
    fresh MCTL token (below). The answer is the *masked* MCTL identity the code
    belongs to, as mctl-api builds it (a provider prefix, the first character
-   and `***`, for example `github:a***`). The preview first checks, live,
+   and `***`, for example `github:a***`; a Google customer with no readable
+   name gets `google:***` and the last four characters of its principal id,
+   for example `google:***RTW0`). The preview first checks, live,
    that the token's principal still holds the consent. The helper asks "Link your Glovo account to this MCTL
    account?" before it captures anything. This defends against the
    phishing case in which an attacker sends the victim *the attacker's*

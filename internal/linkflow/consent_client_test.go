@@ -279,6 +279,16 @@ func TestAPIConsentMaskedIdentity(t *testing.T) {
 	}
 }
 
+// A Google customer has no readable name: mctl-api labels it by the tail of
+// the principal ID.
+func TestAPIConsentMaskedIdentityAcceptsGooglePrincipalTail(t *testing.T) {
+	c, _ := maskedServer(t, activeWith("google:***RTW0"))
+	got, err := c.MaskedIdentity(context.Background(), pidOf(testPID))
+	if err != nil || got != "google:***RTW0" {
+		t.Fatalf("= %q %v", got, err)
+	}
+}
+
 func TestAPIConsentMaskedIdentityRefusesAnythingUnexpected(t *testing.T) {
 	for name, body := range map[string]string{
 		"raw login":              activeWith("alice-the-real-login"),
@@ -291,6 +301,11 @@ func TestAPIConsentMaskedIdentityRefusesAnythingUnexpected(t *testing.T) {
 		"newline smuggled":       activeWith(`github:a***\nX`),
 		"prefix then raw":        activeWith("github:a***alice"),
 		"star as the character":  activeWith("github:****"),
+		"tail of another form":   activeWith("github:***RTW0"),
+		"short tail":             activeWith("google:***TW0"),
+		"long tail":              activeWith("google:***0RTW0"),
+		"tail outside the ids":   activeWith("google:***rtw0"),
+		"letter and tail":        activeWith("google:a***RTW0"),
 		"state none with label":  `{"principal_id":"` + testPID + `","state":"none","masked_identity":"github:a***"}`,
 		"another principal":      `{"principal_id":"` + otherPID + `","state":"active","consent_version":"c2-link-v1","masked_identity":"github:a***"}`,
 		"unknown state":          `{"principal_id":"` + testPID + `","state":"pending","masked_identity":"github:a***"}`,
