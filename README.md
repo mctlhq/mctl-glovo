@@ -153,16 +153,40 @@ gate.
 Until mctl-api serves masked identities (C2-1c), no preview answers, even
 with the flag on.
 
-`cmd/glovo-link` is the local helper. It does the whole flow with one fresh
-MCTL login: it requests its own one-time code, shows the masked MCTL identity
-the code belongs to, asks y/N, and uploads `~/.glovo/session.json` (or
-`-session -` for stdin: the y/N answer line, then the session JSON) over
-https. There is no code to paste; the code stays in memory and is never
-printed. One link uses three attempts of the per-IP and global rate limits
-(code, preview, upload); the helper never retries a refused request. Its
-session file is checked before the login. The helper and the service must be
-released server first: a new helper against an old server is refused at the
-code step.
+`cmd/glovo-link` is the local helper (macOS and Linux). It needs Go to
+install and Google Chrome to run:
+
+```bash
+glovo-link -client-id https://glovo.mctl.ai/glovo-link/client.json
+```
+
+It opens Chrome on a temporary profile on Glovo's login page; sign in there
+with a password or an email code (not the Google button). It keeps the
+captured session in memory only, closes Chrome and deletes the profile. Then
+it does the whole link with one fresh MCTL login: it requests its own
+one-time code, shows the masked MCTL identity the code belongs to, asks y/N,
+and uploads the session over https. There is no code to paste; the code stays
+in memory and is never printed.
+
+| Flag | Meaning |
+|---|---|
+| `-chrome PATH` | browser binary (also `GLOVO_LINK_CHROME`) |
+| `-no-browser` | print the MCTL login address instead of opening it; the Glovo sign-in still needs Chrome |
+| `-session PATH` | upload an existing session file (readable only by you) instead of signing in |
+| `-session -` | the same from stdin: the y/N answer line, then the session JSON |
+| `-unlink` | remove your stored session; opens no Chrome |
+
+No session file is read unless `-session` names it; before, a plain run read
+`~/.glovo/session.json`. One link uses three attempts of the per-IP and
+global rate limits (code, preview, upload); the helper never retries a refused
+request. The session is obtained before the MCTL login, so a failed sign-in or
+a bad file costs nothing. How the capture works and what it sends:
+[docs/design/token-store.md](docs/design/token-store.md) 4.1, "Local
+capture". The helper and the service must be released server first: a new
+helper against an old server is refused at the code step.
+
+Tests in `cmd/glovo-link` use a fake browser and, when Chrome is installed,
+run the capture in headless Chrome against loopback servers.
 
 ## Image and schema migration
 `Dockerfile` builds one image with three binaries: `mctl-glovo` (default

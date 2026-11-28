@@ -556,23 +556,26 @@ token (question Q1).
    `POST /link/code` takes the same fresh link-audience token as preview and
    upload (below), so a code is minted only for a principal that has just
    logged in. An MCP-audience token is refused there.
-3. The local helper (PR #4 pattern) logs in once, requests its own code with
-   that token, and keeps it in memory (never stdin, argv or env, and never
-   printed). It then calls `POST /link/preview` with the code and the same
-   fresh MCTL token (below). The answer is the *masked* MCTL identity the code
-   belongs to, as mctl-api builds it (a provider prefix, the first character
-   and `***`, for example `github:a***`; a Google customer with no readable
-   name gets `google:***` and the last four characters of its principal id,
-   for example `google:***RTW0`). The preview first checks, live,
-   that the token's principal still holds the consent. The helper asks "Link your Glovo account to this MCTL
-   account?" before it captures anything. This defends against the
+3. The local helper, `cmd/glovo-link`, first captures the Glovo session
+   (see "Local capture" below), keeps it in memory, and only then logs in to
+   MCTL once, requests its own code with that token, and keeps the code in
+   memory too (never stdin, argv or env, and never printed). It then calls
+   `POST /link/preview` with the code and the same fresh MCTL token (below).
+   The answer is the *masked* MCTL identity the code belongs to, as mctl-api
+   builds it (a provider prefix, the first character and `***`, for example
+   `github:a***`; a Google customer with no readable name gets `google:***`
+   and the last four characters of its principal id, for example
+   `google:***RTW0`). The preview first checks, live, that the token's
+   principal still holds the consent. The helper asks "Link your Glovo account
+   to this MCTL account?" before it uploads anything; on any other answer the
+   captured session is discarded with the process. This defends against the
    phishing case in which an attacker sends the victim *the attacker's*
    code, so that the victim's Glovo account ends up linked to the
    attacker's `pid` (threat T10). Because the helper mints its own code,
    it no longer accepts a code from anyone else; the confirmation stays as
    the check that the browser login was the account the user meant.
-4. The helper captures the session locally and calls `POST /link/upload`
-   over TLS: `{"schema":"glovo-link-upload/v1","code":...,"session":{...}}`,
+4. The helper calls `POST /link/upload` over TLS:
+   `{"schema":"glovo-link-upload/v1","code":...,"session":{...}}`,
    with the same fresh MCTL token.
    Validation, in order, every failure a refusal with a fixed message:
    - the bearer token is a **link-audience token with a fresh login** (see
@@ -609,6 +612,48 @@ token (question Q1).
    unlink, always wins. Audit `link` with outcome.
 6. The response says "linked" and nothing else. No session data, no Glovo
    account details.
+
+**Local capture.** A plain `glovo-link` run signs in to Glovo itself; no
+third-party tool is involved. `-session PATH` or `-session -` uploads an
+existing session file instead, and no file is read unless it is named.
+
+- *Order.* The Glovo sign-in comes first, then the MCTL login, then code,
+  preview, confirmation and upload. The sign-in can take up to 5 minutes,
+  the service accepts an MCTL login only for `GLOVO_LINK_MAX_AUTH_AGE`
+  (default 5 minutes) and counts the code request, the preview and the upload
+  against its rate limits, and the Glovo access token lives about 20
+  minutes. With this order nothing expires while the user types, and a Glovo
+  sign-in that fails costs no MCTL login and no link attempt.
+- *Browser.* The installed Google Chrome (Chromium on Linux as a fallback;
+  `-chrome` or `GLOVO_LINK_CHROME` names another binary), headed, on a new
+  temporary profile, with no automation or anti-detection switch. Nothing is
+  downloaded.
+- *Control.* The DevTools protocol over `--remote-debugging-pipe` (inherited
+  file descriptors), never a debugging port, so no other local process can
+  attach to the window. It is a small standard-library client: chromedp
+  connects through a localhost port.
+- *What counts.* A 2xx answer, not a CORS preflight, from exactly the origin
+  `https://api.glovoapp.com` on `/oauth/token`, `/oauth/refresh` or
+  `/oauth/2fa/*`, with both a string access token and a string refresh token;
+  the latest such answer wins, because a refresh rotates the tokens. From
+  requests to that origin: the device id, the Perseus ids and the location
+  headers. From `/v3/me`: the numeric customer id only (the helper opens the
+  profile page if the web app has not asked for it; a numeric id claim of the
+  access token is the fallback). A session without a device id or a customer
+  id is refused.
+- *What is uploaded.* `accessToken`, `refreshToken`, `tokenType`,
+  `createdAt`, `expiresIn` and `scope` when Glovo sent them, `customerId`,
+  `deviceUrn`, the Perseus ids and `location`. No name and no e-mail address.
+- *Containment.* The session is held in memory only and never written,
+  printed or logged. Chrome's temporary profile does hold the sign-in's
+  cookies while the window is open: Chrome is closed (its process group
+  killed if it does not exit) and the profile removed on every way out,
+  SIGINT, SIGTERM, SIGHUP and SIGQUIT included, before the MCTL login
+  starts. A profile that cannot be removed is a refusal. SIGKILL or a power
+  loss leaves a `glovo-link-chrome-*` folder in the temporary directory.
+- *Endings.* Sign-in not finished in 5 minutes, window closed, no refresh
+  token, Chrome missing or not controllable: one fixed refusal each, with no
+  URL, token or browser output in it.
 
 **Fresh MCTL login.** `/link/code`, `/link/preview`, `/link/upload` and
 `/link/unlink` do not accept the ordinary MCP token. They accept a token minted for the dedicated audience
@@ -978,7 +1023,7 @@ go criterion (9.2).
 | T7 | Sniffing east-west Vault traffic (plaintext listener, F15) | NetworkPolicy; in-cluster address only, never the public hostname | Plaintext on the pod network for anyone with node or CNI-level access. Q2. |
 | T8 | Leak through logs, traces, errors or panics | `Lease` redaction; fixed error texts; marker-scan test; no tracing or pprof | A future dependency that logs request bodies. Low, guarded by the tests. |
 | T9 | Cross-user access via a tool argument | `store.PID` only from a verified token; A/B isolation test incl. relink | Low. |
-| T10 | Link phishing: the victim uploads their session with the attacker's code | `/link/preview` shows the target account's masked identity before capture; 10 min TTL; single use | A user who confirms without reading. Medium. Q9. |
+| T10 | Link phishing: the victim uploads their session with the attacker's code | `/link/preview` shows the target account's masked identity before the upload; 10 min TTL; single use | A user who confirms without reading. Medium. Q9. |
 | T11 | Code guessing or replay | 256-bit codes; hash at rest; atomic single redemption; rate limits | Negligible. |
 | T12 | Lost refresh on a concurrent or failed write | Lease against concurrent Glovo refreshes; (`link_id`, `version`) CAS fence on every write; pinned `unpersisted` client with retry and alert (2.5) | A process death while pinned, or a DB outage longer than the lease together with a second refresher, loses that account (needs relink). Low impact. |
 | T13 | Operator or agent reads plaintext "to debug" | No endpoint, no policy, no DB credentials for agents; workspace rule against reading Secret data | Cluster admins can still do it; detected by T5's alert only if they use a non-`mctl-glovo` identity. Medium. |
