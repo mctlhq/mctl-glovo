@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/mctlhq/mctl-glovo/compare/0.8.0...0.8.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **link:** accept the principal-tail label of a Google customer ([383a8ea](https://github.com/mctlhq/mctl-glovo/commit/383a8eab44a31e1c5721cd07c2ecacb15fc1e4d7))
+* **link:** accept the principal-tail label of a Google customer ([3e10df7](https://github.com/mctlhq/mctl-glovo/commit/3e10df7baf2eea125b1d18a8dc5e66c832f4b655))
+
 ## [0.8.0](https://github.com/mctlhq/mctl-glovo/compare/0.7.0...0.8.0) (2026-11-27)
 
 
