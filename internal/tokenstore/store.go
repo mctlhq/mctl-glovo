@@ -228,7 +228,8 @@ const (
 )
 
 // checkSession is the shape check of design 4.1 step 4, applied to every
-// session before it is encrypted.
+// session before it is encrypted. It returns the plaintext to encrypt, which
+// holds storedSession's fields only.
 func checkSession(sess glovoapi.Session) ([]byte, error) {
 	str := func(k string, max int) bool {
 		v, ok := sess[k].(string)
@@ -237,7 +238,7 @@ func checkSession(sess glovoapi.Session) ([]byte, error) {
 	if sess == nil || !str("accessToken", maxTokenBytes) || !str("refreshToken", maxTokenBytes) || !str("deviceUrn", maxDeviceBytes) {
 		return nil, ErrSessionRefused
 	}
-	raw, err := json.Marshal(map[string]any(sess))
+	raw, err := json.Marshal(map[string]any(storedSession(sess)))
 	if err != nil || len(raw) > maxSessionBytes {
 		return nil, ErrSessionRefused
 	}
@@ -794,7 +795,8 @@ func (s *store) Link(ctx context.Context, caller PID, code string, sess glovoapi
 	if _, err := checkSession(sess); err != nil {
 		return refuse("session_refused", ErrSessionRefused)
 	}
-	if err := s.validateLink(ctx, copySession(sess)); err != nil {
+	// Glovo is asked about the session as it will be stored.
+	if err := s.validateLink(ctx, storedSession(sess)); err != nil {
 		return refuse("glovo_validation_failed", ErrSessionRefused)
 	}
 	linkID := newID("gln_")

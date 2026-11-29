@@ -376,9 +376,12 @@ Stage B must land before C, and C before any real user is asked to sign up.
 
 Sent from `MCTL <noreply@mctl.ai>` through the existing Worker contract
 (section 5.5). Each mail carries the English text first and the Russian text
-below it. The data paragraph repeats the consent text `c2-link-v2` (the
+below it. The data paragraph repeats statements of the consent text (the
 Vault-held key, deletion on unlink, the 14-day backup ageing, no revocation at
-Glovo); if that text changes, this paragraph changes with it. The 14 days come
+Glovo); if one of them changes, this paragraph changes with it. It does not
+repeat the consent text's list of stored fields, and its "only for requests
+made with your MCTL account" leaves out the keepalive that `c2-link-v3` names:
+the mail text lives in the mctl-web Worker and changes there. The 14 days come
 from the consent text; the actual backup retention is UNVERIFIED.
 
 ### A.1 Approved

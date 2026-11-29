@@ -39,6 +39,17 @@ startup error. On, it needs `GLOVO_DATABASE_URL`, `GLOVO_VAULT_ADDR`
 optionally `GLOVO_VAULT_ROLE` (default `mctl-glovo`) and
 `GLOVO_LINK_TRUSTED_PROXIES` (CIDRs whose `X-Forwarded-For` is believed).
 
+### What a stored session holds
+A link stores the listed fields of the session and nothing else
+(`internal/tokenstore/fields.go`): the tokens with their type, scope and
+times, the Glovo customer id, the delivery location with its coordinates, and
+the device, session and client values sent with Glovo requests. Everything
+else an upload carries, such as the name and e-mail address in a glovo-skill
+session file, is dropped before encryption; a row written by an earlier
+release loses it at its next write (a refresh or a location change). The first
+paragraph of the consent text names these fields, so a new stored field needs a
+new consent version here and in mctl-api.
+
 ### Read-only by default
 Hosted C2 does not change a Glovo basket. There is no switch for it:
 
@@ -54,7 +65,7 @@ Hosted C2 does not change a Glovo basket. There is no switch for it:
   order stats, `glovo_analyze_order_history`, reorder previews and plans;
 - the text the tools serve (descriptions, the shopping guide, a reorder
   plan's `next_step`, the MCP instructions) points at no tool that is not
-  listed, and the consent text (`c2-link-v2`) claims only reading.
+  listed, and the consent text (`c2-link-v3`) claims only reading.
 
 No checkout, payment or order tool exists, and the client's mutation
 allowlist has no such endpoint.
