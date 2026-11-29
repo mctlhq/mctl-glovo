@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.2](https://github.com/mctlhq/mctl-glovo/compare/0.9.1...0.9.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **mcp:** announce which hosted tools only read ([072d953](https://github.com/mctlhq/mctl-glovo/commit/072d953d06e1d59d66e64a820de418ffa18d8389))
+* **mcp:** announce which hosted tools only read ([55b4304](https://github.com/mctlhq/mctl-glovo/commit/55b4304a6836918f3e401cdd32b279afb9144b38))
+
 ## [0.9.1](https://github.com/mctlhq/mctl-glovo/compare/0.9.0...0.9.1) (2026-11-29)
 
 
