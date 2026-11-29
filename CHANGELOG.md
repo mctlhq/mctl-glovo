@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.0](https://github.com/mctlhq/mctl-glovo/compare/0.8.1...0.9.0) (2026-11-29)
+
+
+### Features
+
+* **link:** name all stored session data in consent c2-link-v3 ([caf43be](https://github.com/mctlhq/mctl-glovo/commit/caf43beae5907cc86beab4deb43dc7951f89c2ef))
+* **link:** name all stored session data in consent c2-link-v3 ([c5e3867](https://github.com/mctlhq/mctl-glovo/commit/c5e38671442ec75f36d044ad26339e07456e8a6f))
+* **link:** sign in to Glovo from glovo-link itself ([329dc54](https://github.com/mctlhq/mctl-glovo/commit/329dc54ced809573db5bcbdcaed3bd4d7c2852df))
+* **link:** sign in to Glovo from glovo-link itself ([e2b6199](https://github.com/mctlhq/mctl-glovo/commit/e2b6199fb1b4a056e359b64109d7fa49bb1d4e39))
+
+
+### Bug Fixes
+
+* **link:** open the Glovo login page only after network events are on ([c389940](https://github.com/mctlhq/mctl-glovo/commit/c389940f8dd5912f57eb11fb479d770cbb60bc8b))
+* **link:** open the Glovo login page only after network events are on ([7770556](https://github.com/mctlhq/mctl-glovo/commit/7770556c7f0d2ce7115004597125486b99278e0a))
+
 ## [0.8.1](https://github.com/mctlhq/mctl-glovo/compare/0.8.0...0.8.1) (2026-11-28)
 
 
