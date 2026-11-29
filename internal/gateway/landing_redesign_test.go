@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/mctlhq/mctl-glovo/internal/childmcp"
+	"github.com/mctlhq/mctl-glovo/internal/glovotools"
+	"github.com/mctlhq/mctl-glovo/internal/linkflow"
 )
 
 var declRe = regexp.MustCompile(`(--[a-z0-9-]+)\s*:\s*([^;}]+)`)
@@ -207,7 +209,7 @@ func TestLandingNoScriptNoExternalNoImages(t *testing.T) {
 		}
 		for _, m := range regexp.MustCompile(`(?:href|src|action)="(https?:[^"]*)"`).FindAllStringSubmatch(page, -1) {
 			u := m[1]
-			if !strings.HasPrefix(u, "https://mctl.ai") && !strings.HasPrefix(u, "https://glovo.mctl.ai/") {
+			if !strings.HasPrefix(u, "https://mctl.ai") && !strings.HasPrefix(u, "https://glovo.mctl.ai/") && u != linkflow.AccessURL {
 				t.Errorf("%s: unexpected absolute link %s", l, u)
 			}
 		}
@@ -227,10 +229,14 @@ func TestLandingDisclaimerInAllLanguages(t *testing.T) {
 	}
 }
 
-// Figures on the page come from the code. 27 is pinned on purpose: changing
-// the tool set must change this number, and so the page, in the same commit.
+// Figures on the page come from the code. 27 and 24 are pinned on purpose:
+// changing the tool set must change these numbers, and so the page, in the
+// same commit.
 func TestLandingFiguresMatchTheToolSet(t *testing.T) {
-	const pinnedTools = 27
+	const pinnedTools, pinnedHosted = 27, 24
+	if got := len(childmcp.KnownTools) - len(glovotools.BasketWriteTools); got != pinnedHosted {
+		t.Fatalf("the hosted connector serves %d tools; the landing page figure was pinned at %d", got, pinnedHosted)
+	}
 	if len(childmcp.KnownTools) != pinnedTools {
 		t.Fatalf("KnownTools has %d tools; the landing page figure was pinned at %d. Review the page copy, then update pinnedTools", len(childmcp.KnownTools), pinnedTools)
 	}
@@ -254,7 +260,7 @@ func TestLandingFiguresMatchTheToolSet(t *testing.T) {
 	for l, page := range renderAll(t) {
 		tx := landingTexts[l]
 		for _, s := range []string{
-			`<span class="lp-stat__v">27</span><span class="lp-stat__l">` + tx.StatTools + `</span>`,
+			`<span class="lp-stat__v">24</span><span class="lp-stat__l">` + tx.StatTools + `</span>`,
 			`<span class="lp-stat__v">0</span><span class="lp-stat__l">` + tx.StatNoPay + `</span>`,
 			`<span class="lp-stat__v">OAuth 2.1</span>`,
 			`<span class="lp-stat__v">1</span><span class="lp-stat__l">` + tx.StatAudit + `</span>`,
@@ -292,5 +298,67 @@ func TestLandingContainerWidth(t *testing.T) {
 	w, _ := strconv.Atoi(m[1])
 	if w < 1080 || w > 1200 {
 		t.Fatalf("content width %d outside 1080-1200", w)
+	}
+}
+
+// A new person finds the way in on the page itself: access first, then the
+// link page, then the connector, in that order and as links.
+func TestLandingOnboardingStepsInOrder(t *testing.T) {
+	for l, page := range renderAll(t) {
+		tx := landingTexts[l]
+		_, after, ok := strings.Cut(page, `<ol class="lp-steps">`)
+		list, _, closed := strings.Cut(after, `</ol>`)
+		if !ok || !closed {
+			t.Fatalf("%s: no ordered list of steps", l)
+		}
+		last := -1
+		for _, want := range []string{
+			"<h3>" + tx.AccessH + "</h3>",
+			`<a href="` + linkflow.AccessURL + `">` + linkflow.AccessURL + `</a>`,
+			"<h3>" + tx.LinkH + "</h3>",
+			`<a href="https://glovo.mctl.ai/link">https://glovo.mctl.ai/link</a>`,
+			"<h3>" + tx.AddH + "</h3>",
+			"claude mcp add --transport http glovo " + resource,
+		} {
+			i := strings.Index(list, want)
+			if i <= last {
+				t.Errorf("%s: %q is missing or out of order", l, want)
+			}
+			last = i
+		}
+		if n := strings.Count(list, "<li "); n != 3 {
+			t.Errorf("%s: %d steps, want 3", l, n)
+		}
+		for name, s := range map[string]string{"claude.ai": tx.ClaudeAI, "claude code": tx.ClaudeCodeThen, "add step": tx.Add} {
+			if !strings.Contains(s, "Google") {
+				t.Errorf("%s: the %s instruction does not name the Google sign-in: %q", l, name, s)
+			}
+		}
+	}
+}
+
+// The public host is read-only for the basket, and the page says so in every
+// language: none of the write claims it used to make comes back.
+func TestLandingClaimsNoBasketWrites(t *testing.T) {
+	retired := []string{
+		"Add, remove and change items", "go straight to your real", "prepare the basket",
+		"Añadir, quitar y cambiar", "van directo a tu cesta", "prepara la cesta",
+		"Добавлять, убирать и менять", "сразу попадают", "подготовка корзины",
+		"sign in with MCTL", "inicia sesión con MCTL", "войдите через MCTL", "вход через MCTL.",
+	}
+	readOnly := map[string]string{
+		"en": "The connector does not change your basket.",
+		"es": "El conector no cambia tu cesta.",
+		"ru": "Коннектор не меняет вашу корзину.",
+	}
+	for l, page := range renderAll(t) {
+		for _, s := range retired {
+			if strings.Contains(page, s) {
+				t.Errorf("%s: page still says %q", l, s)
+			}
+		}
+		if !strings.Contains(page, readOnly[l]) {
+			t.Errorf("%s: no read-only statement", l)
+		}
 	}
 }
