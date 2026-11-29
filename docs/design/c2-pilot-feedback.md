@@ -81,8 +81,8 @@ required):
 - what is recorded about them (section 6), and that individual answers are
   never published;
 - how to leave (section 7), and that leaving ends collection;
-- linking requires their own consent version as the repository defines it
-  (`c2-link-v2`, `c2-operations.md` section 1.3).
+- linking requires their own consent to the version the repository defines
+  (`c2-link-v3`, `internal/linkflow/consent.go`).
 
 ## 3. What each participant is asked to try
 

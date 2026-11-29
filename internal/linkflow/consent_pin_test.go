@@ -12,6 +12,7 @@ import (
 // consent to a text the user was not shown, so it fails.
 var consentPins = map[string]string{
 	"c2-link-v2": "d03711fc253b87b764ff3a7aa9cd3d92f5da7f5ff95c2d48b536971ba932ef9a",
+	"c2-link-v3": "db6f6546734541e6699fa661c29823087b1692fb2cb9f312c995a163fa3d0042",
 }
 
 func consentTextHash() string {

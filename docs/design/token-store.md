@@ -32,10 +32,10 @@ A linked account is one glovo-skill session object. It is what
 | `refreshToken` | **Full-account credential.** Mints new access tokens for as long as Glovo honours it. |
 | `accessToken` | A bearer JWT for `api.glovoapp.com`, short-lived (lifetime read from its `exp` claim). |
 | `deviceUrn`, `perseusClientId`, `perseusSessionId`, `perseusSessionTimestamp` | The device identity Glovo has seen for this session. Not a credential alone, but it is part of what makes calls look like the user's own device. |
-| `customerId` / `customer.id` | Glovo account id: personal data. |
+| `customerId` | Glovo account id: personal data. A session file's `customer.id` is stored under this name. |
 | `location` | A delivery address and coordinates: personal data. |
 | `expiresIn`, `createdAt`, `tokenType`, `scope`, `updatedAt` | Metadata. |
-| unknown fields | Kept and written back unchanged (the type is a generic map on purpose). |
+| any other field | **Not stored.** The generic map keeps it in a session file, but the hosted store drops it before encryption (`internal/tokenstore/fields.go`); that includes the customer's name and e-mail address. The consent text names the stored fields. |
 
 The hosted `location` is not a separate record: `glovo_set_location` and
 `glovo_select_location` write it into this same encrypted session blob,
@@ -47,8 +47,7 @@ reason `location_set`; a dedicated audit event would need a migration of the
 `glovo_store_audit.event` check and is left as an open question.
 
 The **whole object** is encrypted as one blob. Splitting out "only the
-refresh token" would leave an address and an account id in clear, and
-unknown fields would land on whichever side the code forgot.
+refresh token" would leave an address and an account id in clear.
 
 Why this is R2, the highest-value secret MCTL would hold:
 - Glovo has no scoped or delegated token. The refresh token is the web
