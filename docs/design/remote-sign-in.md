@@ -141,22 +141,32 @@ edge and ingress
   `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The ticket is never in a URL,
   a tool result, a chat or a log.
 - One live ticket per principal; a new one revokes the old one. Single use.
-- The runner claims the ticket on the first WebSocket connection. The server
-  rechecks switches, access, consents (uncached) and caps, marks it claimed
-  (a second claim is refused) and grants the single sign-in slot as a lease.
-- Reconnect: the runner keeps the hash of the claimed ticket in memory and
-  checks the cookie itself, without a second claim. The newest valid socket
-  replaces the older one.
+- There is one sign-in slot. The server reserves it when it issues the ticket,
+  for at most the claim timeout; while it is reserved or leased, another user is
+  told it is busy and spends no cap. A new ticket for the same principal
+  replaces that principal's unclaimed reservation.
+- The runner accepts the form POST only with the exact `Origin` of the connector
+  host, so another site cannot post its own ticket into a victim's browser. The
+  connector page therefore needs a referrer policy under which browsers send the
+  origin; with today's `no-referrer` the header can arrive as `null`.
+- On that POST the runner claims the ticket before it sets the cookie or starts
+  a browser. The server rechecks switches, access, consents (uncached) and caps,
+  marks the ticket claimed (a second claim is refused) and turns the
+  reservation into a lease. A refused claim changes nothing in the runner. While
+  it holds a claimed ticket, the runner refuses every further POST.
+- The WebSocket requires that cookie and the exact `Origin` of the runner host.
+  The runner checks both itself, so a reconnect needs no second claim. The
+  newest valid socket replaces the older one.
+- The runner keeps the ticket in memory only, until the sign-in ends: it needs
+  it to check the cookie, to renew the lease and to submit.
 - The lease is renewed by a heartbeat from the runner, whose answer also
   carries the switches. Three missed heartbeats, or the hard timeout, end the
   lease on the server: the slot is free, the ticket is dead and a later submit
   is refused. A runner that cannot renew its lease ends the browser. So a
   crashed or killed runner cannot hold the slot.
-- The WebSocket also requires the exact `Origin` of the runner host.
 - While it holds the lease, the runner submits `(ticket, session)` on a
-  cluster-internal route that
-  refuses any request with proxy forwarding headers. The server derives the
-  principal from the ticket, rechecks the kill switch and consent, applies the
+  cluster-internal route that refuses any request with proxy forwarding
+  headers. The server derives the principal from the ticket, rechecks the kill switch and consent, applies the
   stored-field filter, makes the validating Glovo call and stores, as in
   [token-store.md](token-store.md) section 4.1. The runner never names a
   principal.
@@ -183,7 +193,7 @@ All values are proposals.
 | Limit | Value |
 |---|---|
 | Concurrent sign-ins | 1; a second user is told it is busy |
-| Ticket lifetime before claim | 2 minutes |
+| Ticket lifetime and slot reservation before claim | 2 minutes |
 | Sign-in hard timeout | 10 minutes |
 | Disconnected or idle | end after 3 minutes |
 | Rejected Glovo auth answers in one sign-in | 3, then end |
