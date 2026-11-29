@@ -30,6 +30,9 @@
 //	glovo-link -client-id ID [-server https://glovo.mctl.ai] [-no-browser] [-chrome PATH | -session PATH | -session -]
 //	glovo-link -unlink -client-id ID [-server https://glovo.mctl.ai] [-no-browser]
 //
+// -unlink shows the masked MCTL account of the login before it asks, and
+// removes nothing when the login names none.
+//
 // -no-browser concerns the MCTL login only: the Glovo sign-in always needs
 // Chrome. With -session -, stdin carries the y/N answer line, then the
 // session JSON.
@@ -74,6 +77,7 @@ const (
 	msgLinked        = "linked"
 	msgUnlinked      = "unlinked"
 	msgNotUnlinked   = "not unlinked: you declined"
+	msgNoAccount     = "refused: the MCTL login does not say which account it is for; nothing was removed"
 	msgArgs          = "refused: glovo-link takes no arguments (-unlink takes no -session or -chrome, -session takes no -chrome and must name a file or -); it requests its own link code"
 	msgServer        = "refused: -server must be an https:// origin"
 	msgDeclined      = "not linked: you declined"
@@ -340,8 +344,12 @@ func signInToGlovo(e env, chromeFlag string, stderr io.Writer) (map[string]any, 
 }
 
 // runUnlink removes the caller's stored Glovo session: the same fresh MCTL
-// login as linking, one y/N confirmation, then POST /link/unlink. It reads
-// no code and no session.
+// login as linking, the masked account that login is for, one y/N
+// confirmation, then POST /link/unlink. It reads no code and no session.
+//
+// The account comes from the login token and not from a preview: unlinking
+// needs no consent, no approved access and no link code, and a preview needs
+// all three.
 func runUnlink(in *bufio.Reader, stdout, stderr io.Writer, e env, base, clientID string, noBrowser bool) int {
 	ctx := context.Background()
 	now := e.now
@@ -364,7 +372,17 @@ func runUnlink(in *bufio.Reader, stdout, stderr io.Writer, e env, base, clientID
 		_, _ = fmt.Fprintln(stdout, msg)
 		return 1
 	}
-	_, _ = fmt.Fprint(stderr, "\nRemove your Glovo session from this service? Linking again needs a new session. [y/N] ")
+	if m := prefilter(token, e.issuer, base+"/link", now()); m != "" {
+		_, _ = fmt.Fprintln(stdout, m)
+		return 1
+	}
+	account, ok := tokenAccount(token)
+	if !ok {
+		_, _ = fmt.Fprintln(stdout, msgNoAccount)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stderr, "\nYou signed in to the MCTL account %s.\n", account)
+	_, _ = fmt.Fprint(stderr, "Remove this account's Glovo session from this service? Linking again needs a new session. [y/N] ")
 	answer, _ := readLine(in)
 	if a := strings.ToLower(answer); a != "y" && a != "yes" {
 		_, _ = fmt.Fprintln(stdout, msgNotUnlinked)

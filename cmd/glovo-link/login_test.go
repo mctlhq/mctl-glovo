@@ -42,6 +42,7 @@ type fakeIDP struct {
 	iss          string
 	authAge      time.Duration
 	omitToken    bool
+	claims       map[string]any // over the minted token's claims
 	extra        map[string]any
 	meta         func(m map[string]any)
 }
@@ -77,10 +78,14 @@ func (i *fakeIDP) mint() string {
 	if iss == "" {
 		iss = i.srv.URL
 	}
-	claims, _ := json.Marshal(map[string]any{
-		"iss": iss, "aud": aud, "sub": "pid-test",
+	m := map[string]any{
+		"iss": iss, "aud": aud, "sub": testPID, "pid": testPID,
 		"auth_time": time.Now().Add(-i.authAge).Unix(),
-	})
+	}
+	for k, v := range i.claims {
+		m[k] = v
+	}
+	claims, _ := json.Marshal(m)
 	return b64([]byte(`{"alg":"EdDSA","typ":"JWT"}`)) + "." + b64(claims) + "." + b64([]byte("sig-for-"+aud))
 }
 

@@ -19,6 +19,9 @@ import (
 // A caller-supplied test value: the helper has no default client.
 const testClient = "test-client-id"
 
+// testPID is the principal the fake login is for.
+const testPID = "prn_01TESTPRINCIPAL00000061EK"
+
 var testCode = strings.Repeat("Ab0-_", 8) + "xyz" // 43 base64url characters
 
 type fakeServer struct {
@@ -559,6 +562,65 @@ func TestUnlinkAfterFreshLoginAndConfirmation(t *testing.T) {
 	// It reads no code and never the session file.
 	if strings.Contains(r.stderr, "link code") {
 		t.Fatalf("unlink asked for a code: %q", r.stderr)
+	}
+}
+
+// questionReader is stdin that records what was on stderr when the answer was
+// first asked for.
+type questionReader struct {
+	answer *strings.Reader
+	stderr *bytes.Buffer
+	seen   string
+}
+
+func (q *questionReader) Read(p []byte) (int, error) {
+	if q.seen == "" {
+		q.seen = q.stderr.String()
+	}
+	return q.answer.Read(p)
+}
+
+// The account is on the screen before the answer is read, masked.
+func TestUnlinkShowsTheAccountBeforeAsking(t *testing.T) {
+	for name, c := range map[string]struct {
+		claims map[string]any
+		want   string
+	}{
+		"principal only": {nil, "You signed in to the MCTL account prn_***61EK.\n"},
+		"sign-in name":   {map[string]any{"sub": "octo-person"}, "You signed in to the MCTL account prn_***61EK (sign-in name o***).\n"},
+		"odd name":       {map[string]any{"sub": "\x1b[2Jx"}, "You signed in to the MCTL account prn_***61EK.\n"},
+	} {
+		f := newFakeServer(t)
+		f.idp.claims = c.claims
+		var out, errb bytes.Buffer
+		in := &questionReader{answer: strings.NewReader("n\n"), stderr: &errb}
+		code := run([]string{"-server", f.srv.URL, "-client-id", testClient, "-unlink"}, in, &out, &errb, f.env(t))
+		if code == 0 || out.String() != msgNotUnlinked+"\n" || f.totalCalls() != 0 {
+			t.Fatalf("%s: %d %q, %d server calls", name, code, out.String(), f.totalCalls())
+		}
+		account, question := strings.Index(in.seen, c.want), strings.Index(in.seen, "[y/N]")
+		if account < 0 || question < account {
+			t.Fatalf("%s: before the answer stderr held %q", name, in.seen)
+		}
+		if all := out.String() + errb.String(); strings.Contains(all, testPID) || strings.Contains(all, "octo-person") || strings.Contains(all, "\x1b") {
+			t.Fatalf("%s: the account is not masked: %q", name, all)
+		}
+	}
+}
+
+// A login that does not name its account is asked about nothing and removes
+// nothing, whatever is typed.
+func TestUnlinkRefusesALoginWithoutAnAccount(t *testing.T) {
+	for name, pid := range map[string]any{
+		"absent": nil, "empty": "", "not a principal": "octo-person", "too short to mask": "prn_61EK",
+		"control characters": "prn_01TEST\x1b[2J61EK", "not a string": 7,
+	} {
+		f := newFakeServer(t)
+		f.idp.claims = map[string]any{"pid": pid}
+		r := runHelper(t, f, []string{"-unlink"}, "y\n")
+		if r.code == 0 || r.stdout != msgNoAccount+"\n" || strings.Contains(r.stderr, "[y/N]") || f.totalCalls() != 0 {
+			t.Fatalf("%s: %d %q %q, %d server calls", name, r.code, r.stdout, r.stderr, f.totalCalls())
+		}
 	}
 }
 

@@ -34,6 +34,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -366,6 +368,39 @@ func prefilter(token, issuer, resource string, now time.Time) string {
 		return msgTokenStale
 	}
 	return ""
+}
+
+// accountPattern is a principal ID long enough that its masked form does not
+// give all of it.
+var accountPattern = regexp.MustCompile(`^prn_[A-Za-z0-9_-]{8,120}$`)
+
+// tokenAccount names, masked, the MCTL account a login token is for, so the
+// person can tell it from another of theirs before they confirm. Like
+// prefilter it reads the claims unverified, for display only: the server acts
+// on the pid claim of the token after verifying it. The label ends in the same
+// four characters as the one on the Glovo access page. A sign-in name that
+// differs from the principal ID adds its first character.
+func tokenAccount(token string) (string, bool) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return "", false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", false
+	}
+	var c struct {
+		PID string `json:"pid"`
+		Sub string `json:"sub"`
+	}
+	if json.Unmarshal(raw, &c) != nil || !accountPattern.MatchString(c.PID) {
+		return "", false
+	}
+	label := "prn_***" + c.PID[len(c.PID)-4:]
+	if first, _ := utf8.DecodeRuneInString(c.Sub); c.Sub != c.PID && (unicode.IsLetter(first) || unicode.IsDigit(first)) {
+		label += " (sign-in name " + string(first) + "***)"
+	}
+	return label, true
 }
 
 func audMatches(raw json.RawMessage, resource string) bool {

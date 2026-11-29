@@ -476,8 +476,9 @@ its Vault commands were not checked against a Vault.
   or consent. Two callers exist in the source:
   - user: `POST /link/unlink` on the link routes, behind the same fresh MCTL
     login and link audience as an upload, reached with `glovo-link -unlink`
-    (one y/N confirmation, no code, no session file). The pid is the
-    verified one, never a body field.
+    (it shows the masked MCTL account of the login, then one y/N
+    confirmation; no code, no session file). The pid is the verified one,
+    never a body field.
   - operator: `POST /internal/v1/control/unlink`, `{"principal": "prn_..."}`,
     behind the control route's machine-user identity and proxy lock. Audit
     lines `account_unlink` / `account_unlink_refused` carry no principal.
