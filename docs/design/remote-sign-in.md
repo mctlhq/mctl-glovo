@@ -21,7 +21,7 @@ password or sign-in code therefore passes through MCTL systems. With the
 | O5 | Consent: bump the single consent version, or record a separate opt-in consent for remote sign-in? | A separate opt-in consent. A version bump refuses every existing user until they consent again (section 9). |
 | O6 | Anti-abuse and device-risk scripts on the Glovo page: block or allow? | Identify each host first. Do not block one in order to avoid being recognised. Allow it only by a reviewed change once it is identified. |
 | O7 | Who may use it, if it ships? | Only principals with approved access, one sign-in at a time, within the existing capacity. |
-| O8 | May a second person's account be used in experiment E1? | Yes, only with that person's written consent to the text of section 9, and they type their own credentials. |
+| O8 | May a second person's account be used in experiments E1 and E4, before O2 is answered? | Yes, as the single exception to O1: experiments only, on the owner's computer, nothing stored, the person types their own credentials after giving written consent to a text that says where the browser runs and who can read the input. |
 
 ## 1. What is verified and what is assumed
 
@@ -75,13 +75,15 @@ Flow:
 1. A tool answers "account not linked" with the plain address of the `/link`
    page. The address carries no secret and no code.
 2. The user opens it in their own browser and signs in to MCTL (fresh login).
-   The server sets a short-lived, `HttpOnly`, `Secure`, `SameSite=Strict`
-   session cookie. This browser sign-in on `/link` does not exist today.
+   The server sets a short-lived, host-only (`__Host-` prefix), `HttpOnly`,
+   `Secure`, `SameSite=Strict` session cookie. This browser sign-in on `/link`
+   does not exist today.
 3. The page shows the masked MCTL identity, the consent text and two choices:
    "sign in here" and "use the helper on a computer".
-4. The user records the remote sign-in consent and presses "sign in here".
-   The server checks access, consent (uncached), the switches and the caps, and
-   issues a ticket (section 3.2).
+4. The user records the remote sign-in consent (and first the link consent,
+   if it is not recorded yet; section 9) and presses "sign in here". The server
+   checks access, consents (uncached), the switches and the caps, issues a
+   ticket and hands the browser over to the runner's own host (section 3.2).
 5. The page shows the live view of one server browser on Glovo's login page,
    under an MCTL header that says whose browser this is and who can read the
    input.
@@ -98,9 +100,9 @@ Flow:
 user's browser
    | TLS
 edge and ingress
-   |-- /link, /mcp ------------> mctl-glovo server (auth, consent, token store)
-   |                                  ^  claim ticket, submit session (internal)
-   '-- /link/remote/ ----------> login runner (one browser, one sign-in)
+   |-- connector host ---------> mctl-glovo server (auth, consent, token store)
+   |                                  ^  claim, heartbeat, submit (internal)
+   '-- separate runner host ---> login runner (one browser, one sign-in)
                                       |
                                       '--> forward proxy (login allowlist) --> Glovo web
 ```
@@ -122,18 +124,37 @@ edge and ingress
   without it needs an explicit decision.
 - Keystrokes and frames do not pass through the server process, which holds the
   right to decrypt every stored session.
+- The runner is served on its own host name, never under a path of the
+  connector's host. A cookie path is not a security boundary: a compromised
+  runner on the same origin could serve script that calls `/link` with the
+  user's session. On a separate origin it receives no cookie of the connector
+  host and cannot read its answers. The two hosts may still count as one site,
+  so every state-changing route on the connector host also requires its exact
+  `Origin`. A separate registrable domain is stronger and is decided in P3.
 
 ### 3.2 Binding to the principal and consent
 
 - The ticket is 256 random bits, stored only as a hash with the principal id,
-  the consent versions, the expiry and a state. It lives in a cookie scoped to
-  `/link/remote/`, never in a URL, a tool result, a chat or a log.
+  the consent versions, the expiry and a state. The signed-in page sends it to
+  the runner host in the body of a form POST (the page's `form-action` policy
+  allows only that host). The runner answers with a host-only (`__Host-`),
+  `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The ticket is never in a URL,
+  a tool result, a chat or a log.
 - One live ticket per principal; a new one revokes the old one. Single use.
 - The runner claims the ticket on the first WebSocket connection. The server
-  rechecks switches, access, consent (uncached) and caps, and marks it claimed.
-  A reconnect needs the same cookie.
-- The WebSocket also requires the exact `Origin`.
-- The runner submits `(ticket, session)` on a cluster-internal route that
+  rechecks switches, access, consents (uncached) and caps, marks it claimed
+  (a second claim is refused) and grants the single sign-in slot as a lease.
+- Reconnect: the runner keeps the hash of the claimed ticket in memory and
+  checks the cookie itself, without a second claim. The newest valid socket
+  replaces the older one.
+- The lease is renewed by a heartbeat from the runner, whose answer also
+  carries the switches. Three missed heartbeats, or the hard timeout, end the
+  lease on the server: the slot is free, the ticket is dead and a later submit
+  is refused. A runner that cannot renew its lease ends the browser. So a
+  crashed or killed runner cannot hold the slot.
+- The WebSocket also requires the exact `Origin` of the runner host.
+- While it holds the lease, the runner submits `(ticket, session)` on a
+  cluster-internal route that
   refuses any request with proxy forwarding headers. The server derives the
   principal from the ticket, rechecks the kill switch and consent, applies the
   stored-field filter, makes the validating Glovo call and stores, as in
@@ -282,12 +303,13 @@ second uplink. Not recommended now.
 
 ## 8. Kill switch and rollback
 
-- Deploy switch, default off: no runner, no route, no page option.
+- Deploy switch, default off: no runner, no runner host, no page option.
 - Runtime switch for remote sign-in alone, read at ticket issue, claim and
   submit, and every few seconds during a sign-in. Unreadable means off.
   Flipping it ends the running browser.
 - The existing C2 kill switch also stops remote sign-in.
-- Rollback: switch off, remove the route, scale the runner to zero. The helper
+- Rollback: switch off, remove the runner host route, scale the runner to
+  zero. The helper
   path is unchanged. Sessions already linked stay valid.
 - Each link records how it was made (helper or remote), so that after a
   suspected runner compromise the affected links can be erased and those users
@@ -368,8 +390,10 @@ is throwaway, and section 11 describes what it must measure.
 
 ## 11. Staged plan and gates
 
-No product code before E1 to E5 pass and O1 to O5 are answered. Every real
-sign-in is typed by the account's owner. Common stop rule: a 403, a 429, a
+O1 is answered before any experiment, and O8 before E1. No product code before
+E1 to E5 pass and O1 to O8 are answered. No person other than the owner uses
+the product before the legal read of O2. Every real sign-in is typed by the
+account's owner. Common stop rule: a 403, a 429, a
 challenge that cannot be completed, a Glovo notice to an account, or the
 existing link ceasing to answer stops all experiments and goes to the owner.
 After each real sign-in, check that the existing link answers.
