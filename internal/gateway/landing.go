@@ -81,7 +81,7 @@ var landingTexts = map[string]landingText{
 		},
 		SafeH: "Security",
 		Safe: []string{
-			"Sign-in goes through MCTL, or with Google (OAuth 2.1, api.mctl.ai). Every request is checked. Only invited accounts get in.",
+			"Sign-in goes through MCTL (OAuth 2.1, api.mctl.ai); invited people sign in with their Google account. Every request is checked. Only invited accounts get in.",
 			"The Glovo session is never sent to the AI client.",
 			"Data processed: your order history, basket and addresses, to answer your requests. From time to time the service also refreshes the stored session and reads your basket to keep it working.",
 			"Every tool call writes one audit line, without arguments or results.",
@@ -127,7 +127,7 @@ var landingTexts = map[string]landingText{
 		},
 		SafeH: "Seguridad",
 		Safe: []string{
-			"El inicio de sesión pasa por MCTL, o con Google (OAuth 2.1, api.mctl.ai). Cada solicitud se verifica. Solo entran cuentas invitadas.",
+			"El inicio de sesión pasa por MCTL (OAuth 2.1, api.mctl.ai); las personas invitadas entran con su cuenta de Google. Cada solicitud se verifica. Solo entran cuentas invitadas.",
 			"La sesión de Glovo nunca se envía al cliente de IA.",
 			"Datos tratados: tu historial de pedidos, tu cesta y tus direcciones, para responder a tus solicitudes. De vez en cuando el servicio también renueva la sesión guardada y lee tu cesta para que siga funcionando.",
 			"Cada llamada a una herramienta deja una línea de auditoría, sin argumentos ni resultados.",
@@ -173,7 +173,7 @@ var landingTexts = map[string]landingText{
 		},
 		SafeH: "Безопасность",
 		Safe: []string{
-			"Вход через MCTL или через Google (OAuth 2.1, api.mctl.ai). Каждый запрос проверяется. Пускают только приглашённые аккаунты.",
+			"Вход идёт через MCTL (OAuth 2.1, api.mctl.ai); приглашённые входят своим аккаунтом Google. Каждый запрос проверяется. Пускают только приглашённые аккаунты.",
 			"Сессия Glovo никогда не передаётся AI-клиенту.",
 			"Обрабатываются история заказов, корзина и адреса, чтобы отвечать на ваши запросы. Время от времени сервис сам обновляет сохранённую сессию и читает корзину, чтобы она продолжала работать.",
 			"Каждый вызов инструмента оставляет одну строку аудита, без аргументов и результатов.",
