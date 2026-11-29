@@ -473,7 +473,7 @@ Subject: `About your Glovo access request / О вашем запросе на д
 ```
 Thanks for asking. We can't give access to the MCTL Glovo connector right
 now: it is a small private pilot. You are welcome to ask again later at
-https://glovo.mctl.ai/link.
+https://api.mctl.ai/glovo/access.
 
 MCTL
 ```
@@ -481,7 +481,7 @@ MCTL
 ```
 Спасибо за запрос. Сейчас мы не можем открыть доступ к коннектору MCTL Glovo:
 это небольшой закрытый пилот. Вы можете подать запрос снова позже на
-https://glovo.mctl.ai/link.
+https://api.mctl.ai/glovo/access.
 
 MCTL
 ```
@@ -492,14 +492,14 @@ Subject: `Your Glovo access request expired / Запрос на доступ к 
 
 ```
 Your request was not reviewed within 7 days and has expired. If you still
-want access, ask again at https://glovo.mctl.ai/link.
+want access, ask again at https://api.mctl.ai/glovo/access.
 
 MCTL
 ```
 
 ```
 Ваш запрос не рассмотрели за 7 дней, и он истёк. Если доступ всё ещё нужен,
-подайте запрос снова на https://glovo.mctl.ai/link.
+подайте запрос снова на https://api.mctl.ai/glovo/access.
 
 MCTL
 ```
