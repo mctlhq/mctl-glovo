@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.1](https://github.com/mctlhq/mctl-glovo/compare/0.9.0...0.9.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **landing:** make the security line agree with the sign-in steps ([3f820b5](https://github.com/mctlhq/mctl-glovo/commit/3f820b559da40413763a3a0e9472a2cd859f720c))
+* **landing:** show the onboarding steps and the read-only behaviour ([de74b8f](https://github.com/mctlhq/mctl-glovo/commit/de74b8f6ba170848fa8b0e56371cf009544537cf))
+* **landing:** show the onboarding steps and the read-only behaviour ([abfc514](https://github.com/mctlhq/mctl-glovo/commit/abfc51497e1051f1f519efdd761ee9e86dbf169d))
+
 ## [0.9.0](https://github.com/mctlhq/mctl-glovo/compare/0.8.1...0.9.0) (2026-11-29)
 
 
