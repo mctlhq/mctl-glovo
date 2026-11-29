@@ -5,18 +5,20 @@ import (
 	"strconv"
 
 	"github.com/mctlhq/mctl-glovo/internal/childmcp"
+	"github.com/mctlhq/mctl-glovo/internal/glovotools"
 )
 
 // landingStat is one figure of the stat row. The figures are derived from the
 // code that serves the tools, not typed in: the tool count is the mirrored
-// allowlist and the checkout figure counts the names the same allowlist would
+// allowlist without the basket write tools, which the hosted connector does
+// not serve, and the checkout figure counts the names the same allowlist would
 // have to refuse. landing_figures_test.go pins both, so a change to the tool
 // set must change the page on purpose.
 type landingStat struct{ V, L string }
 
 func landingStats(t landingText) []landingStat {
 	return []landingStat{
-		{strconv.Itoa(len(childmcp.KnownTools)), t.StatTools},
+		{strconv.Itoa(len(childmcp.KnownTools) - len(glovotools.BasketWriteTools)), t.StatTools},
 		{strconv.Itoa(landingCheckoutTools()), t.StatNoPay},
 		{"OAuth 2.1", t.StatAuthL},
 		{"1", t.StatAudit},

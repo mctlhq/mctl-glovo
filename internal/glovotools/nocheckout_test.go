@@ -147,9 +147,9 @@ func TestHostedLoginIsRefused(t *testing.T) {
 	}
 }
 
-// The landing page states the tool count from childmcp.KnownTools. The hosted
-// set must stay equal to that list, or the page's figure would describe a
-// different set from the one served.
+// The landing page states the tool count as childmcp.KnownTools without
+// BasketWriteTools. The hosted set must stay equal to that list, or the page's
+// figure would describe a different set from the one served.
 func TestHostedToolSetEqualsKnownTools(t *testing.T) {
 	a := append([]string(nil), readOnlyToolSet...)
 	a = append(a, BasketWriteTools...)

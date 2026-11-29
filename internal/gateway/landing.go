@@ -15,6 +15,12 @@ import (
 // JavaScript, no external resources (the shared MCTL stylesheet is vendored
 // into the page, see landing_css.go). The only inline style is admitted by
 // its hash, so the page keeps a CSP as strict as the API routes.
+//
+// The text describes the hosted connector that the public host serves
+// (cmd/mctl-glovo): the onboarding goes through the access page of mctl-api
+// and the /link routes, and it is read-only for the basket. glovo-home
+// renders the same template for its own "/", which the public host does not
+// route to; its basket tools are not what this page describes.
 
 const langCookie = "glovo_lang"
 
@@ -24,6 +30,8 @@ type landingText struct {
 	Lang, Title, Lead, Preview                 string
 	ConnectH, EndpointL, ClaudeAI, ClaudeCode  string
 	ClaudeCodeThen, Other                      string
+	StepsLead                                  string
+	AccessH, Access, LinkH, Link, AddH, Add    string
 	CanH                                       string
 	Can                                        []string
 	CanNote                                    string
@@ -43,32 +51,39 @@ var landingTexts = map[string]landingText{
 	"en": {
 		Lang:           "en",
 		Title:          "Glovo for your AI assistant",
-		Lead:           "Connect Claude or any MCP client to your Glovo account: find stores and dishes, look through past orders, get suggestions and prepare the basket. Each invited person links their own account. You place and pay for the order yourself, in the Glovo app.",
+		Lead:           "Connect Claude or any MCP client to your Glovo account: find stores and dishes, look through past orders, check your basket, get suggestions and plan a reorder. Each invited person links their own account. You fill the basket, place and pay for the order yourself, in the Glovo app.",
 		Preview:        "Private preview: access is by invitation only.",
 		ConnectH:       "Connect",
 		EndpointL:      "MCP endpoint",
-		ClaudeAI:       "claude.ai: Settings → Connectors → Add custom connector, paste the endpoint and sign in with MCTL.",
+		ClaudeAI:       "claude.ai: Settings → Connectors → Add custom connector, paste the endpoint and sign in with Google.",
 		ClaudeCode:     "Claude Code:",
-		ClaudeCodeThen: "then run /mcp and sign in with MCTL.",
+		ClaudeCodeThen: "then run /mcp and sign in with Google.",
 		Other:          "Other clients: any MCP client with Streamable HTTP and OAuth sign-in.",
+		StepsLead:      "Do these in order. The connector refuses to sign you in until your access is approved.",
+		AccessH:        "Request access",
+		Access:         "Sign in with Google, record your consent and request access. Then wait until the request is approved.",
+		LinkH:          "Link your Glovo account",
+		Link:           "Follow the steps on the link page. You need a computer (macOS or Linux) with Go and Google Chrome, and a Glovo account that signs in with a password or an email code.",
+		AddH:           "Add the connector",
+		Add:            "Add the endpoint to your client and sign in with the same Google account.",
 		CanH:           "What it can do",
 		Can: []string{
 			"Search stores, menus and products near your address.",
 			"Read your order history and statistics.",
 			"Suggest what to order and plan a reorder.",
-			"Add, remove and change items in your Glovo basket.",
+			"Show what is in your Glovo basket.",
 		},
-		CanNote: "Basket changes go straight to your real Glovo basket, with no approval step. You place and pay for the order in the Glovo app.",
+		CanNote: "The connector does not change your basket. Add the items, place and pay for the order in the Glovo app.",
 		NeverH:  "What it never does",
 		Never: []string{
-			"No checkout, payment or order placement. Those tools are not offered, and calls to them are refused by name.",
+			"No basket changes, checkout, payment or order placement. Those tools are not offered, and calls to them are refused.",
 			"The tools never read or return payment details.",
 		},
 		SafeH: "Security",
 		Safe: []string{
 			"Sign-in goes through MCTL, or with Google (OAuth 2.1, api.mctl.ai). Every request is checked. Only invited accounts get in.",
 			"The Glovo session is never sent to the AI client.",
-			"Data processed: your order history and addresses, to answer your requests.",
+			"Data processed: your order history, basket and addresses, to answer your requests. From time to time the service also refreshes the stored session and reads your basket to keep it working.",
 			"Every tool call writes one audit line, without arguments or results.",
 		},
 		BtnConnect: "Connect",
@@ -82,32 +97,39 @@ var landingTexts = map[string]landingText{
 	"es": {
 		Lang:           "es",
 		Title:          "Glovo para tu asistente de IA",
-		Lead:           "Conecta Claude o cualquier cliente MCP a tu cuenta de Glovo: busca tiendas y platos, revisa pedidos anteriores, recibe sugerencias y prepara la cesta. Cada persona invitada vincula su propia cuenta. El pedido lo haces y lo pagas tú, en la app de Glovo.",
+		Lead:           "Conecta Claude o cualquier cliente MCP a tu cuenta de Glovo: busca tiendas y platos, revisa pedidos anteriores, consulta tu cesta, recibe sugerencias y planifica un pedido repetido. Cada persona invitada vincula su propia cuenta. La cesta la llenas tú, y el pedido lo haces y lo pagas tú, en la app de Glovo.",
 		Preview:        "Vista previa privada: acceso solo por invitación.",
 		ConnectH:       "Conectar",
 		EndpointL:      "Endpoint MCP",
-		ClaudeAI:       "claude.ai: Configuración → Conectores → Añadir conector personalizado, pega el endpoint e inicia sesión con MCTL.",
+		ClaudeAI:       "claude.ai: Configuración → Conectores → Añadir conector personalizado, pega el endpoint e inicia sesión con Google.",
 		ClaudeCode:     "Claude Code:",
-		ClaudeCodeThen: "después ejecuta /mcp e inicia sesión con MCTL.",
+		ClaudeCodeThen: "después ejecuta /mcp e inicia sesión con Google.",
 		Other:          "Otros clientes: cualquier cliente MCP con Streamable HTTP e inicio de sesión OAuth.",
+		StepsLead:      "Sigue estos pasos en orden. El conector no te deja iniciar sesión hasta que tu acceso esté aprobado.",
+		AccessH:        "Solicita acceso",
+		Access:         "Inicia sesión con Google, registra tu consentimiento y solicita acceso. Después espera a que se apruebe la solicitud.",
+		LinkH:          "Vincula tu cuenta de Glovo",
+		Link:           "Sigue los pasos de la página de vinculación. Necesitas un ordenador (macOS o Linux) con Go y Google Chrome, y una cuenta de Glovo en la que se entre con contraseña o con un código por correo.",
+		AddH:           "Añade el conector",
+		Add:            "Añade el endpoint a tu cliente e inicia sesión con la misma cuenta de Google.",
 		CanH:           "Qué puede hacer",
 		Can: []string{
 			"Buscar tiendas, menús y productos cerca de tu dirección.",
 			"Leer tu historial de pedidos y estadísticas.",
 			"Sugerir qué pedir y planificar un pedido repetido.",
-			"Añadir, quitar y cambiar productos en tu cesta de Glovo.",
+			"Mostrar lo que hay en tu cesta de Glovo.",
 		},
-		CanNote: "Los cambios van directo a tu cesta real de Glovo, sin paso de aprobación. El pedido lo haces y lo pagas en la app de Glovo.",
+		CanNote: "El conector no cambia tu cesta. Los productos los añades tú, y el pedido lo haces y lo pagas en la app de Glovo.",
 		NeverH:  "Qué nunca hace",
 		Never: []string{
-			"Sin tramitar pedidos, sin pagar, sin realizar pedidos. Esas herramientas no se ofrecen y las llamadas a ellas se rechazan por nombre.",
+			"Sin cambiar la cesta, sin tramitar ni realizar pedidos, sin pagar. Esas herramientas no se ofrecen y las llamadas a ellas se rechazan.",
 			"Las herramientas nunca leen ni devuelven datos de pago.",
 		},
 		SafeH: "Seguridad",
 		Safe: []string{
 			"El inicio de sesión pasa por MCTL, o con Google (OAuth 2.1, api.mctl.ai). Cada solicitud se verifica. Solo entran cuentas invitadas.",
 			"La sesión de Glovo nunca se envía al cliente de IA.",
-			"Datos tratados: tu historial de pedidos y tus direcciones, para responder a tus solicitudes.",
+			"Datos tratados: tu historial de pedidos, tu cesta y tus direcciones, para responder a tus solicitudes. De vez en cuando el servicio también renueva la sesión guardada y lee tu cesta para que siga funcionando.",
 			"Cada llamada a una herramienta deja una línea de auditoría, sin argumentos ni resultados.",
 		},
 		BtnConnect: "Conectar",
@@ -121,32 +143,39 @@ var landingTexts = map[string]landingText{
 	"ru": {
 		Lang:           "ru",
 		Title:          "Glovo для вашего AI-ассистента",
-		Lead:           "Подключите Claude или любой MCP-клиент к вашему аккаунту Glovo: поиск магазинов и блюд, история заказов, подсказки и подготовка корзины. Каждый приглашённый подключает свой аккаунт. Заказ вы оформляете и оплачиваете сами, в приложении Glovo.",
+		Lead:           "Подключите Claude или любой MCP-клиент к вашему аккаунту Glovo: поиск магазинов и блюд, история заказов, просмотр корзины, подсказки и план повторного заказа. Каждый приглашённый подключает свой аккаунт. Корзину вы собираете, заказ оформляете и оплачиваете сами, в приложении Glovo.",
 		Preview:        "Закрытый доступ: только по приглашению.",
 		ConnectH:       "Подключение",
 		EndpointL:      "MCP-адрес",
-		ClaudeAI:       "claude.ai: Settings → Connectors → Add custom connector, вставьте адрес и войдите через MCTL.",
+		ClaudeAI:       "claude.ai: Settings → Connectors → Add custom connector, вставьте адрес и войдите через Google.",
 		ClaudeCode:     "Claude Code:",
-		ClaudeCodeThen: "затем /mcp и вход через MCTL.",
+		ClaudeCodeThen: "затем /mcp и вход через Google.",
 		Other:          "Другие клиенты: любой MCP-клиент со Streamable HTTP и входом по OAuth.",
+		StepsLead:      "Выполните шаги по порядку. Пока доступ не одобрен, войти в коннектор не получится.",
+		AccessH:        "Запросите доступ",
+		Access:         "Войдите через Google, запишите согласие и запросите доступ. Затем дождитесь одобрения заявки.",
+		LinkH:          "Привяжите аккаунт Glovo",
+		Link:           "Следуйте шагам на странице привязки. Нужны компьютер (macOS или Linux) с Go и Google Chrome и аккаунт Glovo со входом по паролю или коду из письма.",
+		AddH:           "Добавьте коннектор",
+		Add:            "Добавьте адрес в ваш клиент и войдите тем же аккаунтом Google.",
 		CanH:           "Что умеет",
 		Can: []string{
 			"Искать магазины, меню и товары рядом с вашим адресом.",
 			"Читать историю заказов и статистику.",
 			"Подсказывать, что заказать, и подготовить повторный заказ.",
-			"Добавлять, убирать и менять товары в корзине Glovo.",
+			"Показывать, что лежит в вашей корзине Glovo.",
 		},
-		CanNote: "Изменения сразу попадают в вашу настоящую корзину Glovo, без шага подтверждения. Заказ вы оформляете и оплачиваете в приложении Glovo.",
+		CanNote: "Коннектор не меняет вашу корзину. Товары вы добавляете, заказ оформляете и оплачиваете сами, в приложении Glovo.",
 		NeverH:  "Чего не делает никогда",
 		Never: []string{
-			"Не оформляет заказ, не платит и не отправляет заказ. Таких инструментов нет, а вызовы по их именам отклоняются.",
+			"Не меняет корзину, не оформляет и не отправляет заказ, не платит. Таких инструментов нет, а вызовы к ним отклоняются.",
 			"Инструменты никогда не читают и не возвращают платёжные данные.",
 		},
 		SafeH: "Безопасность",
 		Safe: []string{
 			"Вход через MCTL или через Google (OAuth 2.1, api.mctl.ai). Каждый запрос проверяется. Пускают только приглашённые аккаунты.",
 			"Сессия Glovo никогда не передаётся AI-клиенту.",
-			"Обрабатываются история заказов и адреса, чтобы отвечать на ваши запросы.",
+			"Обрабатываются история заказов, корзина и адреса, чтобы отвечать на ваши запросы. Время от времени сервис сам обновляет сохранённую сессию и читает корзину, чтобы она продолжала работать.",
 			"Каждый вызов инструмента оставляет одну строку аудита, без аргументов и результатов.",
 		},
 		BtnConnect: "Подключить",
@@ -227,6 +256,16 @@ var landingTmpl = template.Must(template.New("landing").Funcs(template.FuncMap{"
 </section>
 <section class="lp-sec" id="connect" aria-labelledby="connect-h">
 <h2 class="mctl-site-section__title" id="connect-h">{{.T.ConnectH}}</h2>
+<p class="lp-lead">{{.T.StepsLead}}</p>
+<ol class="lp-steps">
+<li class="lp-card"><div><h3>{{.T.AccessH}}</h3>
+<p>{{.T.Access}}</p>
+<p><a href="` + landingAccessURL + `">` + landingAccessURL + `</a></p></div></li>
+<li class="lp-card"><div><h3>{{.T.LinkH}}</h3>
+<p>{{.T.Link}}</p>
+<p><a href="{{.LinkURL}}">{{.LinkURL}}</a></p></div></li>
+<li class="lp-card"><div><h3>{{.T.AddH}}</h3>
+<p>{{.T.Add}}</p>
 <p class="lp-endpoint">{{.T.EndpointL}}: <code class="endpoint">{{.Endpoint}}</code></p>
 <div class="lp-grid lp-grid--3">
 <div class="lp-card">{{icon "plug"}}<div><p>{{.T.ClaudeAI}}</p></div></div>
@@ -234,7 +273,8 @@ var landingTmpl = template.Must(template.New("landing").Funcs(template.FuncMap{"
 <pre tabindex="0"><code>claude mcp add --transport http glovo {{.Endpoint}}</code></pre>
 <p>{{.T.ClaudeCodeThen}}</p></div></div>
 <div class="lp-card">{{icon "grid"}}<div><p>{{.T.Other}}</p></div></div>
-</div>
+</div></div></li>
+</ol>
 </section>
 <section class="lp-sec" id="security" aria-labelledby="security-h">
 <h2 class="mctl-site-section__title" id="security-h">{{.T.SafeH}}</h2>
@@ -276,6 +316,9 @@ const (
 	landingThemeLight   = "#fff8e6"
 	landingPrivacyURL   = "https://mctl.ai/privacy/"
 	landingContactEmail = "support@mctl.ai"
+	// landingAccessURL is linkflow.AccessURL, the first onboarding step
+	// (TestLandingOnboardingStepsInOrder keeps the two equal).
+	landingAccessURL = "https://api.mctl.ai/glovo/access"
 )
 
 // landingLangNames are the languages' own names, for the accessible name of
@@ -350,12 +393,13 @@ func RenderLanding(lang, endpoint string) ([]byte, error) {
 		T                               landingText
 		CSS                             template.CSS
 		Endpoint                        string
+		LinkURL                         string
 		Canonical                       string
 		SelfURL                         string
 		Langs                           []landingLang
 		Stats                           []landingStat
 		CanIcons, NeverIcons, SafeIcons []string
-	}{landingTexts[lang], template.CSS(landingCSS), endpoint, origin, origin + "?lang=" + lang, langs, //nolint:gosec // G203: landingCSS is a compile-time constant, never input
+	}{landingTexts[lang], template.CSS(landingCSS), endpoint, origin + "link", origin, origin + "?lang=" + lang, langs, //nolint:gosec // G203: landingCSS is a compile-time constant, never input
 		landingStats(landingTexts[lang]), canIcons, neverIcons, safeIcons})
 	return buf.Bytes(), err
 }
