@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.3](https://github.com/mctlhq/mctl-glovo/compare/0.9.2...0.9.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **glovo-link:** show the MCTL account before asking to unlink ([b2373fd](https://github.com/mctlhq/mctl-glovo/commit/b2373fdb72373b1ce737e60d77c1b37d5b5c7c50))
+* **glovo-link:** show the MCTL account before asking to unlink ([8512ec3](https://github.com/mctlhq/mctl-glovo/commit/8512ec3bb349d2130340316822340405be25eb7f))
+
 ## [0.9.2](https://github.com/mctlhq/mctl-glovo/compare/0.9.1...0.9.2) (2026-11-29)
 
 
