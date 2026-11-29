@@ -377,12 +377,13 @@ Stage B must land before C, and C before any real user is asked to sign up.
 Sent from `MCTL <noreply@mctl.ai>` through the existing Worker contract
 (section 5.5). Each mail carries the English text first and the Russian text
 below it. The data paragraph repeats statements of the consent text (the
-Vault-held key, deletion on unlink, the 14-day backup ageing, no revocation at
-Glovo); if one of them changes, this paragraph changes with it. It does not
-repeat the consent text's list of stored fields, and its "only for requests
-made with your MCTL account" leaves out the keepalive that `c2-link-v3` names:
-the mail text lives in the mctl-web Worker and changes there. The 14 days come
-from the consent text; the actual backup retention is UNVERIFIED.
+Vault-held key, who decrypts the session and when, including the keepalive that
+`c2-link-v3` names, deletion on unlink, the 14-day backup ageing, no revocation
+at Glovo); if one of them changes, this paragraph changes with it. It does not
+repeat the consent text's list of stored fields. The consent itself is recorded
+on the access page before approval, so the mail does not ask for it again. The
+mail text lives in the mctl-web Worker and changes there. The 14 days come from
+the consent text; the actual backup retention is UNVERIFIED.
 
 ### A.1 Approved
 
@@ -396,11 +397,10 @@ Your request for access to the MCTL Glovo connector was approved.
 Next steps
 1. In Claude, make sure the connector https://glovo.mctl.ai/mcp is added
    and that you signed in with Google.
-2. Link your Glovo account (one time): open https://glovo.mctl.ai/link,
-   read and accept the terms, then follow the steps there to install
-   glovo-link. Your Glovo account must be able to sign in with a password
-   or an email code. Accounts that only use Google or Facebook sign-in
-   cannot be linked yet.
+2. Link your Glovo account (one time): open https://glovo.mctl.ai/link
+   and follow the steps there to install and run glovo-link. Your Glovo
+   account must be able to sign in with a password or an email code.
+   Accounts that only use Google or Facebook sign-in cannot be linked yet.
 3. Ask Claude.
 
 Things you can say (read-only)
@@ -413,12 +413,13 @@ Things you can say (read-only)
 
 What it does not do: it does not change your basket, check out or pay.
 
-Your data: your Glovo session is stored encrypted with a key held in Vault,
-and only the service can decrypt it, for requests made with your MCTL
-account. Unlinking deletes it at once (encrypted database backups age out
-within 14 days). We cannot revoke the session at Glovo, so after unlinking,
-sign out of other sessions in Glovo. You can unlink at any time
-(glovo-link -unlink), and we can revoke access.
+Your data: your Glovo session is stored encrypted with a key held in Vault.
+Only the mctl-glovo service can decrypt it: for requests made with your MCTL
+account, and from time to time on its own, to keep the session working by
+refreshing it and reading your basket. Unlinking deletes it at once
+(encrypted database backups age out within 14 days). We cannot revoke the
+session at Glovo, so after unlinking, sign out of other sessions in Glovo.
+You can unlink at any time (glovo-link -unlink), and we can revoke access.
 
 If Claude says your Glovo account is not linked or has expired, link it
 again at https://glovo.mctl.ai/link.
@@ -434,11 +435,10 @@ MCTL
 Что дальше
 1. В Claude убедитесь, что коннектор https://glovo.mctl.ai/mcp добавлен и
    вы вошли через Google.
-2. Привяжите аккаунт Glovo (один раз): откройте https://glovo.mctl.ai/link,
-   прочитайте и примите условия, затем следуйте шагам там и установите
-   glovo-link. В Glovo должен работать вход по паролю или коду из письма.
-   Аккаунты, которые входят только через Google или Facebook, пока
-   привязать нельзя.
+2. Привяжите аккаунт Glovo (один раз): откройте https://glovo.mctl.ai/link
+   и следуйте шагам там, чтобы установить и запустить glovo-link. В Glovo
+   должен работать вход по паролю или коду из письма. Аккаунты, которые
+   входят только через Google или Facebook, пока привязать нельзя.
 3. Спрашивайте Claude.
 
 Что можно сказать (только чтение)
@@ -452,11 +452,13 @@ MCTL
 Чего сервис не делает: не меняет корзину, не оформляет и не оплачивает заказ.
 
 Ваши данные: сессия Glovo хранится в зашифрованном виде, ключ находится в
-Vault, расшифровать её может только сервис и только для запросов от вашего
-аккаунта MCTL. Отвязка удаляет её сразу (зашифрованные резервные копии базы
-устаревают в течение 14 дней). Мы не можем отозвать сессию на стороне Glovo,
-поэтому после отвязки выйдите из остальных сессий в Glovo. Отвязать аккаунт
-можно в любой момент (glovo-link -unlink), доступ мы тоже можем отозвать.
+Vault. Расшифровать её может только сервис mctl-glovo: для запросов от
+вашего аккаунта MCTL, а также время от времени сам, чтобы сессия продолжала
+работать, обновляя её и читая вашу корзину. Отвязка удаляет сессию сразу
+(зашифрованные резервные копии базы устаревают в течение 14 дней). Мы не
+можем отозвать сессию на стороне Glovo, поэтому после отвязки выйдите из
+остальных сессий в Glovo. Отвязать аккаунт можно в любой момент
+(glovo-link -unlink), доступ мы тоже можем отозвать.
 
 Если Claude пишет, что аккаунт Glovo не привязан или истёк, привяжите его
 заново на https://glovo.mctl.ai/link.
