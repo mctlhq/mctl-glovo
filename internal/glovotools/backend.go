@@ -271,6 +271,9 @@ func (b *Backend) ServerTools() []server.ServerTool {
 	for _, t := range b.tools {
 		mt := mcp.NewToolWithRawSchema(t.def.Name, t.def.Description, t.def.InputSchema)
 		mt.Title = t.def.Title
+		if b.cfg.Clients != nil {
+			mt.Annotations = annotate(t.def.Name)
+		}
 		if t.def.Execution != nil {
 			mt.Execution = &mcp.ToolExecution{TaskSupport: mcp.TaskSupport(t.def.Execution.TaskSupport)}
 		}
