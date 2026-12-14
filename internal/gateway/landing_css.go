@@ -20,7 +20,7 @@ import (
 // from the pinned version.
 
 // LandingDesignVersion is the pinned @mctlhq/css version.
-const LandingDesignVersion = "0.21.0"
+const LandingDesignVersion = "0.23.0"
 
 // LandingDesignSource returns the pinned URL of one vendored sheet.
 func LandingDesignSource(sheet string) string {
